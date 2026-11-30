@@ -1,0 +1,12 @@
+{
+  "name": "my-factory",
+  "description": "The my-factory skills for coding agents.",
+  "owner": { "name": "Henry Alejandro", "url": "https://github.com/Henry-cmd325" },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./",
+      "description": "Factory skills: domain-modeling, vertical-slice, property-testing, mutation-testing, docker."
+    }
+  ]
+}

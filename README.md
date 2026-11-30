@@ -50,7 +50,8 @@ Every failure found by a slow tier is saved and replayed at T0 from then on.
 
 | Path | What lives there |
 | --- | --- |
-| [`skills/`](skills/) | The factory skills that agents follow |
+| [`skills/`](skills/) | The factory skills that agents follow ([how to install them](skills/README.md#using-the-skills-in-a-project)) |
+| [`.claude-plugin/`](.claude-plugin/) | Makes this repo a Claude Code plugin marketplace with one plugin, `factory` |
 | [`AGENTS.md`](AGENTS.md) | Rules for any agent working on this repo |
 | [`CHANGELOG.md`](CHANGELOG.md) | Human-readable history |
 

@@ -22,4 +22,31 @@ Skills tell coding agents how code must be written in a factory project. Each sk
 
 ## Using the skills in a project
 
-Copy the skill folders into the project's `.claude/skills/` (Claude Code) and note the factory commit they came from. Other agents read the same Markdown files.
+my-factory is a Claude Code plugin marketplace with one plugin, `factory`, that holds these skills. Projects install it instead of copying the files, so there is one source of truth.
+
+Add this to the project's `.claude/settings.json` (committed), pinned to a factory release tag:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "my-factory": {
+      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.1.0" }
+    }
+  },
+  "enabledPlugins": {
+    "factory@my-factory": true
+  }
+}
+```
+
+After trusting the folder, Claude Code offers to install the plugin. Or run `claude plugin install factory@my-factory --scope project`. The skills appear as `factory:domain-modeling`, `factory:vertical-slice`, and so on.
+
+To move a project to a newer factory, change `ref` to the new tag and note it in the project's experiment log.
+
+Other agents read the same `SKILL.md` files, for example with the Skills CLI: `npx skills add Henry-cmd325/my-factory`.
+
+## Releasing a new factory version
+
+1. Merge the skill changes to `main` (Conventional Commits, with what the experiment showed).
+2. Bump `version` in `.claude-plugin/plugin.json`.
+3. Tag `main` as `v<version>` and push the tag.

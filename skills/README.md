@@ -4,13 +4,14 @@ Skills tell coding agents how code must be written in a factory project. Each sk
 
 | Skill | Covers | Status |
 | --- | --- | --- |
-| [`domain-modeling`](domain-modeling/SKILL.md) | Requirements to C# domain classes, every rule as a guard | First version (inventory run 1) |
-| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slice anatomy on Clean Architecture + VSA, Minimal APIs | First version (inventory run 1) |
-| [`property-testing`](property-testing/SKILL.md) | CsCheck properties for every domain rule, saved seeds | First version (inventory run 1) |
+| [`domain-modeling`](domain-modeling/SKILL.md) | Requirements to C# domain classes, every rule as a guard; changing an old rule; 400 vs 409 | Updated after inventory run 2 |
+| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slices with FastSharp endpoint groups; commands, queries, paging, status codes | Updated after inventory run 2 and FastSharp 1.0.0-beta.17 |
+| [`property-testing`](property-testing/SKILL.md) | CsCheck properties for every domain rule, saved seeds, growing and changing properties | Updated after inventory run 2 |
 | [`mutation-testing`](mutation-testing/SKILL.md) | Stryker.NET, reading survivors, tiers | First version (inventory run 1) |
-| [`docker`](docker/SKILL.md) | App, database and checks in Docker Compose | First version (inventory run 1) |
-| `fastsharp` | Modules and endpoints with FastSharp | Waiting for an AOT-clean FastSharp release |
+| [`docker`](docker/SKILL.md) | App, database, migrations and checks in Docker Compose | Updated after inventory run 2 |
 | `ui-testing` | Agent UI exploration turned into Playwright scripts | Not started (needs a frontend) |
+
+FastSharp has no separate factory skill: how factory projects use it is part of `vertical-slice`. FastSharp's own scaffolding skill (`npx skills add Henry-cmd325/FastSharp`) agrees with it and may be installed next to the factory.
 
 ## Order for a new feature
 
@@ -30,7 +31,7 @@ Add this to the project's `.claude/settings.json` (committed), pinned to a facto
 {
   "extraKnownMarketplaces": {
     "my-factory": {
-      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.1.0" }
+      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.2.0" }
     }
   },
   "enabledPlugins": {
@@ -40,6 +41,23 @@ Add this to the project's `.claude/settings.json` (committed), pinned to a facto
 ```
 
 After trusting the folder, Claude Code offers to install the plugin. Or run `claude plugin install factory@my-factory --scope project`. The skills appear as `factory:domain-modeling`, `factory:vertical-slice`, and so on.
+
+### Cloud and non-interactive sessions
+
+Cloud sessions never show the install prompt, and a session that starts in a parent folder of the project does not read the project's `.claude/settings.json` (inventory run 2: the plugin did not load). Install the plugin from a setup script or at the start of the session:
+
+```bash
+claude plugin marketplace add Henry-cmd325/my-factory@v0.2.0
+claude plugin install factory@my-factory
+```
+
+Every project also says in its `AGENTS.md` where to read the skills when they are not loaded, so an agent never works without them:
+
+```markdown
+Follow the factory skills (plugin `factory@my-factory`, tag in `.claude/settings.json`).
+If no `factory:*` skills are loaded, read every `skills/*/SKILL.md` from
+https://github.com/Henry-cmd325/my-factory/tree/<tag>/skills before writing code, and record in the experiment log that the plugin did not load.
+```
 
 To move a project to a newer factory, change `ref` to the new tag and note it in the project's experiment log.
 

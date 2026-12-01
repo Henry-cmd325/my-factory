@@ -49,8 +49,21 @@ public void On_hand_never_goes_negative_and_matches_the_model() =>
 - When a property fails, CsCheck prints the shrunk input and a seed. Fix the code using the shrunk input.
 - Keep the failure: add the seed to the same property (`.Sample(..., seed: "<seed>")`) in a separate `[Fact]` named `Regression_<short description>`. Saved seeds run in every tier.
 
+## Growing a model-based property
+
+Each aggregate has one model-based property, and each API area has one model-based HTTP property. When a new operation (or a new slice) joins the aggregate or area, **extend that property**: add the operation to the generator and to the model, and keep every existing assertion. Adding operations adds coverage, so it is not a change to an existing rule. Do not start a second model-based property for the same aggregate or area (inventory run 2 did, because the old one was read-only; the two then drift apart).
+
+## Changing a property
+
+A property may change only when a requirement changes the rule it encodes (see `domain-modeling`, "When a requirement changes an existing rule"). Then:
+
+1. Change only the properties that encode the old rule. Keep the property's name if the rule keeps its meaning; rename it if the rule changes meaning.
+2. Make the change in its own commit, `test(<area>)!: <rule> now <new rule>`, with the old and new rule in the body.
+3. List every changed property in the pull request, old assertion and new assertion side by side, so the human approves the change of the rule, not just the code.
+4. Saved regression seeds still run. If one no longer applies, say why in the same commit.
+
 ## Rules for the agent
 
-- **Existing properties are read-only.** Never weaken, delete or skip a property to make it pass. If you believe a property is wrong, stop and report it.
+- **Existing properties are read-only**, except as described in "Growing" and "Changing" above. Never weaken, delete or skip a property to make it pass. If you believe a property is wrong for any other reason, stop and report it.
 - A property must fail when the rule is removed. Check this with mutation testing (see `mutation-testing`), not by hand.
 - Keep the default iteration count in the agent loop (fast). Bigger runs (`iter:` or `CsCheck_Iter` env var) belong to the nightly tier.

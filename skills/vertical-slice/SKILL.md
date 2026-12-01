@@ -32,19 +32,9 @@ db/
 
 ## FastSharp setup
 
-- Reference `FastSharp.Modules` with an exact version (it is a beta: `1.0.0-beta.17` or later). It brings the source generator; do not add `FastSharp.Generators`. Do not reference `FastSharp.Models`: it is retired (see [Paging](#paging)).
-- `Program.cs` calls `app.MapFastSharpEndpoints(typeof(Program).Assembly)` once. **Always name the assembly.** With no argument FastSharp maps the *entry* assembly, and under `WebApplicationFactory` that is the test host, so every HTTP test fails with "FastSharp requires source-generated endpoint metadata for assembly '<App>.Api.Tests'" (inventory run 3).
+- Reference `FastSharp.Modules` with an exact version (it is a beta: `1.0.0-beta.18` or later; beta.17 breaks `WebApplicationFactory` tests). It brings the source generator; do not add `FastSharp.Generators`. Do not reference `FastSharp.Models`: it is retired (see [Paging](#paging)).
+- `Program.cs` calls `app.MapFastSharpEndpoints()` once. With no argument it maps the application's own assembly (the API project), also under `WebApplicationFactory`.
 - If endpoints ever live in a class library, that library references `FastSharp.Modules`, sets `<EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>` (web projects turn it on by default, libraries do not, and Native AOT needs it), and `Program.cs` lists every assembly: `app.MapFastSharpEndpoints(typeof(Program).Assembly, typeof(BillingGroup).Assembly)`.
-- Projects that reference the API (the HTTP tests) also get FastSharp's generator, which emits a second internal `FastSharpAssemblyRegistry`. With `InternalsVisibleTo` that is error CS0436. Until FastSharp fixes it, remove the generator in `<App>.Api.Tests.csproj`:
-
-```xml
-<!-- FastSharp 1.0.0-beta.17: its generator also runs here and clashes (CS0436) with the API's registry. -->
-<Target Name="RemoveFastSharpGenerator" AfterTargets="ResolveLockFileAnalyzers" BeforeTargets="CoreCompile">
-  <ItemGroup>
-    <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'FastSharp.Generators'" />
-  </ItemGroup>
-</Target>
-```
 - FastSharp registers nothing in DI. Call `builder.Services.AddProblemDetails()` yourself.
 
 ## Endpoint group (one per area)

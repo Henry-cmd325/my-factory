@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Entries are generated f
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-01
+
+### Changed
+
+- `vertical-slice` requires FastSharp 1.0.0-beta.18, which fixes both problems found in inventory run 3: `MapFastSharpEndpoints()` maps the application assembly under `WebApplicationFactory`, and the generated registry no longer clashes (CS0436) with the HTTP test project. Both workarounds are removed from the skill. Checked in inventory-lab: 111 tests and the Native AOT publish pass without them.
+
 ## [0.2.0] - 2026-12-01
 
 ### Changed

@@ -5,7 +5,7 @@ Skills tell coding agents how code must be written in a factory project. Each sk
 | Skill | Covers | Status |
 | --- | --- | --- |
 | [`domain-modeling`](domain-modeling/SKILL.md) | Requirements to C# domain classes, every rule as a guard; changing an old rule; 400 vs 409 | Updated after inventory run 2 |
-| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slices with FastSharp endpoint groups; commands, queries, paging, status codes | Updated after inventory run 2 and FastSharp 1.0.0-beta.17 |
+| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slices with FastSharp endpoint groups; commands, queries, paging, status codes | Updated after inventory runs 2 and 3, FastSharp 1.0.0-beta.18 |
 | [`property-testing`](property-testing/SKILL.md) | CsCheck properties for every domain rule, saved seeds, growing and changing properties | Updated after inventory run 2 |
 | [`mutation-testing`](mutation-testing/SKILL.md) | Stryker.NET, reading survivors, tiers | First version (inventory run 1) |
 | [`docker`](docker/SKILL.md) | App, database, migrations and checks in Docker Compose | Updated after inventory run 2 |
@@ -31,7 +31,7 @@ Add this to the project's `.claude/settings.json` (committed), pinned to a facto
 {
   "extraKnownMarketplaces": {
     "my-factory": {
-      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.2.0" }
+      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.2.1" }
     }
   },
   "enabledPlugins": {
@@ -47,7 +47,7 @@ After trusting the folder, Claude Code offers to install the plugin. Or run `cla
 Cloud sessions never show the install prompt, and a session that starts in a parent folder of the project does not read the project's `.claude/settings.json` (inventory run 2: the plugin did not load). Install the plugin from a setup script or at the start of the session:
 
 ```bash
-claude plugin marketplace add Henry-cmd325/my-factory@v0.2.0
+claude plugin marketplace add Henry-cmd325/my-factory@v0.2.1
 claude plugin install factory@my-factory
 ```
 

@@ -42,6 +42,7 @@ PostgreSQL runs `/docker-entrypoint-initdb.d` scripts only on an empty volume, s
 - **Never edit a migration that is on `main`.** Change the schema with a new file.
 - A migration that adds a `NOT NULL` column gives it a `DEFAULT` or fills it in the same file, so existing rows stay valid.
 - Constraints that repeat domain rules are added in migrations too (`ALTER TABLE ... ADD CONSTRAINT ... CHECK (...)`).
+- Moving an existing project from `init.sql`: the old file becomes `0001_<what>.sql` unchanged, with `CREATE ... IF NOT EXISTS`, so it is safe on databases the old `init.sql` already created (inventory run 3).
 
 `db/migrate.sh` records what ran in `schema_migrations` and runs each new file in its own transaction:
 
@@ -96,6 +97,7 @@ Some agent sandboxes have Docker installed but not running, or send all traffic 
 
 - No daemon: start it (`dockerd > /tmp/dockerd.log 2>&1 &`) and wait for `docker info`.
 - Containers cannot reach the network: run them with `--network host` and pass `HTTPS_PROXY`.
+- Docker Hub answers 429 (rate limit): pull the same image from `mirror.gcr.io/library/<image>:<tag>` and re-tag it locally (`docker tag mirror.gcr.io/library/postgres:17 postgres:17`).
 - `dotnet restore` in a container fails TLS: build a local image `FROM` the SDK image that copies the proxy CA into `/usr/local/share/ca-certificates/` and runs `update-ca-certificates`, and tag it with the SDK image's name, so the committed `compose.yaml` and `Dockerfile` stay unchanged.
 
 Record in the experiment log which of these the run needed.

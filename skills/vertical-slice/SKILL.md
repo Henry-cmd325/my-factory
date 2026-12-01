@@ -33,8 +33,18 @@ db/
 ## FastSharp setup
 
 - Reference `FastSharp.Modules` with an exact version (it is a beta: `1.0.0-beta.17` or later). It brings the source generator; do not add `FastSharp.Generators`. Do not reference `FastSharp.Models`: it is retired (see [Paging](#paging)).
-- `Program.cs` calls `app.MapFastSharpEndpoints()` once. With no arguments it maps the entry assembly (the API project).
+- `Program.cs` calls `app.MapFastSharpEndpoints(typeof(Program).Assembly)` once. **Always name the assembly.** With no argument FastSharp maps the *entry* assembly, and under `WebApplicationFactory` that is the test host, so every HTTP test fails with "FastSharp requires source-generated endpoint metadata for assembly '<App>.Api.Tests'" (inventory run 3).
 - If endpoints ever live in a class library, that library references `FastSharp.Modules`, sets `<EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>` (web projects turn it on by default, libraries do not, and Native AOT needs it), and `Program.cs` lists every assembly: `app.MapFastSharpEndpoints(typeof(Program).Assembly, typeof(BillingGroup).Assembly)`.
+- Projects that reference the API (the HTTP tests) also get FastSharp's generator, which emits a second internal `FastSharpAssemblyRegistry`. With `InternalsVisibleTo` that is error CS0436. Until FastSharp fixes it, remove the generator in `<App>.Api.Tests.csproj`:
+
+```xml
+<!-- FastSharp 1.0.0-beta.17: its generator also runs here and clashes (CS0436) with the API's registry. -->
+<Target Name="RemoveFastSharpGenerator" AfterTargets="ResolveLockFileAnalyzers" BeforeTargets="CoreCompile">
+  <ItemGroup>
+    <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'FastSharp.Generators'" />
+  </ItemGroup>
+</Target>
+```
 - FastSharp registers nothing in DI. Call `builder.Services.AddProblemDetails()` yourself.
 
 ## Endpoint group (one per area)
@@ -54,6 +64,7 @@ public static class StockGroup
 - **One group per namespace.** The namespace decides, not the folder.
 - Prefixes and routes start with `/`. A slice's route is relative to its group: `"/"`, `"/{sku}"`, `"/{sku}/issues"`.
 - Everything the area's endpoints share (tags, authorization, filters) goes on the group, as plain Minimal API chaining.
+- Response types that several slices of the area return (the same order view from create, get and cancel) live in the area's namespace, in `Features/<Area>/<Type>.cs` next to the group, never in a slice's namespace (inventory run 3).
 
 ## Slice anatomy (commands)
 
@@ -88,6 +99,7 @@ public sealed class IssueStock : IEndpoint
 
 - `Map` is static and the endpoint has no instance: every service is a handler parameter.
 - The handler only orchestrates: parse, load, call the domain, save, map. **No business rule in the handler.**
+- Take route ids as `string` and parse them with the value object (`PurchaseOrderId.Parse(id)`), not with a route constraint like `{id:guid}`: a constraint turns a malformed id into 404 instead of 400.
 - Parse **every** input into domain value objects before the first store call. Otherwise the answer to bad input depends on what is stored (inventory run 1: an invalid quantity on an unknown SKU answered 404 instead of 400).
 - Map request to domain and domain to response by hand, inside the slice. No mapping libraries.
 - Return `TypedResults` with a `Results<...>` union so the API shape is visible in the signature.
@@ -118,7 +130,8 @@ public readonly record struct PageRequest(int Page, int Size)
 public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSize, long TotalCount);
 ```
 
-- The store uses `LIMIT $n OFFSET $m` and a stable `ORDER BY` that ends with a unique column.
+- The store uses `LIMIT $n OFFSET $m` and a stable `ORDER BY` that ends with a unique column. `count(*) OVER ()` gives the total in the same query, but returns no row past the last page; then count with a second query.
+- `PageRequest.From` and other query-parameter checks throw `DomainException`, so bad values become 400 through the same exception handler.
 - Native AOT JSON needs each closed generic type in `AppJsonContext`: `[JsonSerializable(typeof(Page<OrderSummary>))]`.
 
 ## Data access
@@ -127,6 +140,7 @@ public sealed record Page<T>(IReadOnlyList<T> Items, int PageNumber, int PageSiz
 - **The duplication is intended.** Several slices may hold the same `SELECT` to load the same aggregate. When a column is added, update every store that loads that aggregate (find them with a search for the table name) and let the HTTP tests prove each one. Do not extract a shared repository to avoid it; a shared `Restore` call in the domain is enough.
 - PostgreSQL with `NpgsqlDataSource` and plain commands: `db.CreateCommand("... WHERE sku = $1")` with typed `NpgsqlParameter<T>`, read with `reader.GetInt32(0)`. No Dapper: even with Dapper.AOT 1.1.0 intercepting every call, Native AOT publish still reports 20+ trimming and AOT warnings from `Dapper.dll` (inventory run 1). Use `NpgsqlSlimDataSourceBuilder`.
 - Writes that can race use optimistic concurrency: the store keeps a `version` column next to the domain object and updates `WHERE version = @expected`. Zero rows changed means a `ConcurrencyConflictException`, which the API turns into 409.
+- **A command that changes two aggregates** (a receipt on a purchase order also puts the units on hand) loads both in its one store, calls the guards of the aggregate named in the route first, and saves both in one transaction with a version check on each row (inventory run 3). The first guard that fails decides the 409 the client sees, so the order of the calls is part of the API: test it.
 - Repeat critical domain rules as database constraints (`CHECK (on_hand >= 0)`) as defense in depth.
 - Schema changes go in a new migration file, never in an old one (see the `docker` skill).
 

@@ -12,11 +12,22 @@ The C# domain classes are the documentation of the system. There is no separate 
 1. **One rule, one guard.** Each business rule from the request becomes a guard inside the aggregate or value object that owns it. Write the rule in one plain-English `<summary>` line above the guard's member, in the user's words (for example `/// Stock on hand can never go negative.`).
 2. **Aggregates protect themselves.** State changes only through methods with business names (`Receive`, `Issue`). No public setters, no public constructors that skip the guards. Use static factories: `Create(...)` for new objects and `Restore(...)` for loading from storage. `Restore` checks the same invariants as `Create`.
 3. **Value objects for constrained values.** If a value has a format or a range (a SKU, a quantity), make it a `readonly record struct` with a `Parse` or `From` factory that throws on bad input. A value object never exists in an invalid state. Aggregate methods take value objects, not raw `int` or `string` (`Issue(Quantity quantity)`), so callers must validate input before they load anything.
-4. **Fail with domain exceptions, with useful messages.** The message is part of the API (it becomes the ProblemDetails `detail`): name the rule and the rejected value, and test it. Invalid operations throw a type derived from `DomainException`. Use a specific subtype when the API must answer differently (for example `InsufficientStockException` becomes 409, a plain `DomainException` becomes 400). Leave the object unchanged when a guard fails.
+4. **Fail with domain exceptions, with useful messages.** The message is part of the API (it becomes the ProblemDetails `detail`): name the rule and the rejected value, and test it. Invalid operations throw a type derived from `DomainException`. Leave the object unchanged when a guard fails. Pick the type with one question: *could the same call succeed on this same object later, after its state changes?* Only state that changes counts; what is fixed when the object is created (an order's lines) does not.
+   - No (the input itself is wrong: a negative quantity, a malformed SKU, a SKU that is not on this order): a plain `DomainException`, which the API answers with 400. Check these before the state rules, so the answer does not depend on the state (inventory run 3: a SKU not on a closed order is still 400).
+   - Yes (the input is fine, the current state forbids it: not enough stock, order already closed): a specific subtype named after the rule (`InsufficientStockException`), which the API answers with 409.
 5. **Pure and deterministic.** The domain project references only the BCL. No ASP.NET, no database driver, no logging. Pass time and IDs in as arguments; never call `DateTime.Now`, `Guid.NewGuid()` or `Random` inside the domain.
 6. **Guard arithmetic.** Check for overflow before adding or multiplying counters. Put explicit upper limits on inputs that come from users.
 7. **AOT-safe.** No reflection. Use `[GeneratedRegex]` for patterns.
 8. **Persistence details stay out.** Concurrency tokens, row versions and table names belong to the store, not the domain class.
+
+## When a requirement changes an existing rule
+
+Requirements change old rules (inventory run 2: "issue at most what is on hand" became "issue at most what is available"). Then:
+
+1. Change the guard and its `<summary>` line so the code states only the new rule. Do not keep the old rule alive behind a flag.
+2. Name the change in the commit body: the old rule, the new rule, and the requirement that changed it.
+3. Change the properties that encode the old rule, following `property-testing` ("Changing a property"). This is the only reason an existing property may change.
+4. If the requirement does not say clearly that the old rule changes, keep the old rule and ask.
 
 ## Layout
 

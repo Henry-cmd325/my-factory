@@ -19,7 +19,7 @@ All notable changes to this project are documented here. Entries are generated f
 - `vertical-slice`: query slices (reads by id and paged lists) and a note that duplicated store queries are intended (inventory run 2).
 - `domain-modeling`: what to do when a requirement changes an existing rule (inventory run 2).
 - `docker`: fixes for sandboxes where Docker is not running, sits behind a TLS-inspecting proxy, or hits the Docker Hub rate limit (inventory runs 1 to 3).
-- `vertical-slice`, from inventory run 3: always pass `typeof(Program).Assembly` to `MapFastSharpEndpoints`, remove FastSharp's generator from the HTTP test project, put types shared by an area next to its group, parse route ids instead of constraining them, and save a command that changes two aggregates in one transaction.
+- `vertical-slice`, from inventory run 3: always pass `typeof(Program).Assembly` to `MapFastSharpEndpoints`, remove FastSharp's generator from the HTTP test project, put types shared by an area next to its group, parse route ids instead of constraining them, and save a command that changes two aggregates in one transaction. The 400 vs 409 question now means the same resource: a request it can never accept is 400.
 
 ## [0.1.0] - 2026-11-30
 

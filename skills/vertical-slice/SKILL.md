@@ -154,7 +154,7 @@ One rule for every slice:
 | 404 | The resource in the route does not exist | The handler, after the store returns `null` |
 | 409 | The request is well formed, but the current state does not allow it (not enough stock, already closed, version changed) | A `DomainException` subtype per rule, or `ConcurrencyConflictException` |
 
-Ask "would the same request succeed against a different stored state?" Yes means 409, no means 400.
+Ask "could the same request succeed against this same resource later, after its state changes?" Yes means 409, no means 400. Only state that changes counts: a request that names something the resource can never have (a SKU that is not on this order, when lines are fixed at creation) is 400 (inventory run 3).
 
 ## Wiring
 

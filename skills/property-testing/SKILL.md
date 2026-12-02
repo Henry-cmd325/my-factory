@@ -49,9 +49,21 @@ public void On_hand_never_goes_negative_and_matches_the_model() =>
 - When a property fails, CsCheck prints the shrunk input and a seed. Fix the code using the shrunk input.
 - Keep the failure: add the seed to the same property (`.Sample(..., seed: "<seed>")`) in a separate `[Fact]` named `Regression_<short description>`. Saved seeds run in every tier.
 
+## Reference models for HTTP properties
+
+A model-based HTTP property compares the API with a *reference model*: a tiny, obviously correct imitation of what the API must answer. It is not the domain model.
+
+- **One reference model per aggregate**, in `tests/<App>.Api.Tests/Models/<Aggregate>Model.cs`, shared by every HTTP property that touches that aggregate. Each rule then lives in exactly one place, whichever area's endpoints it shows up in.
+- A command method returns the status code the API must answer and applies the change only when that is a success: `public HttpStatusCode Issue(int quantity)`. Check in the API's order: bad input (400), missing resource (404), state rules (409).
+- **A model never calls the domain project.** If it reused `StockItem`, a domain bug would be in both sides and the property would agree with itself. Keep models far simpler than the domain: numbers, flags and status codes only, no error messages (the domain properties check those).
+- When one aggregate's operation changes another (a stock count freezes its stock item; a purchase order receipt puts units on hand), the model takes the other model in its constructor and calls it: `new StockCountModel(stockModel)`. Check the aggregate named in the route first, then the other one, and change both or neither, like the store's transaction.
+- A property is then a thin driver: generate requests, send each one, ask the models for the expected status, assert the status and the bodies the models expect.
+
+Inventory run 4 needed this: cycle counts (a new area) changed how the Stock endpoints answer, so the Counting property had to repeat the Stock rules, and the Stock property became silently incomplete. With models per aggregate, the freeze rule is one line in `StockModel` and every property sees it.
+
 ## Growing a model-based property
 
-Each aggregate has one model-based property, and each API area has one model-based HTTP property. When a new operation (or a new slice) joins the aggregate or area, **extend that property**: add the operation to the generator and to the model, and keep every existing assertion. Adding operations adds coverage, so it is not a change to an existing rule. Do not start a second model-based property for the same aggregate or area (inventory run 2 did, because the old one was read-only; the two then drift apart).
+Each aggregate has one model-based domain property and one reference model, and each API area has one model-based HTTP property. When a new operation (or a new slice) joins the aggregate or area, **extend that property**: add the operation to the generator and to the model, and keep every existing assertion. When a requirement changes how an aggregate answers, change its reference model once; every HTTP property that uses it follows. Adding operations adds coverage, so it is not a change to an existing rule. Do not start a second model-based property for the same aggregate or area (inventory run 2 did, because the old one was read-only; the two then drift apart).
 
 ## Changing a property
 

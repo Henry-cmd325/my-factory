@@ -177,7 +177,7 @@ app.Run();
 1. `dotnet build` is clean (warnings are errors).
 2. `dotnet publish -r linux-x64` produces a native binary with zero warnings. Record the binary size. **A clean build is not enough**: the build-time analyzers only check your code; warnings from packages appear only when ILC compiles the native binary. Run the publish (the Docker image build does it) and call one endpoint of the native binary before calling a change done.
 3. HTTP tests in `<App>.Api.Tests` call every slice against a real PostgreSQL started by Docker Compose, including the error answers (400, 404, 409).
-4. **Model-based HTTP property:** each area has one property that sends a random sequence of requests and compares status codes and bodies with a simple in-memory model. When a slice is added to the area, add its request to that property's generator and model (see `property-testing`).
+4. **Model-based HTTP property:** each area has one property that sends a random sequence of requests and compares status codes and bodies with reference models, one per aggregate, shared by all areas (see `property-testing`, "Reference models for HTTP properties"). When a slice is added to the area, add its request to that property's generator and its rule to the aggregate's model.
 5. Rules that can race (like "stock never negative") get a concurrency test: many parallel requests, then check the invariant.
 6. Architecture tests: the domain references only the BCL, no slice uses another slice's namespace, and slice file names start with the slice name.
 

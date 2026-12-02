@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Entries are generated f
 
 ## [Unreleased]
 
+### Changed
+
+- `property-testing` and `vertical-slice`: model-based HTTP properties share one reference model per aggregate (`tests/<App>.Api.Tests/Models/`), which returns the status the API must answer and never calls the domain. Inventory run 4: cycle counts changed how the Stock endpoints answer, so two properties held copies of the Stock rules.
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed

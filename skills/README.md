@@ -31,7 +31,7 @@ Add this to the project's `.claude/settings.json` (committed), pinned to a facto
 {
   "extraKnownMarketplaces": {
     "my-factory": {
-      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.2.1" }
+      "source": { "source": "github", "repo": "Henry-cmd325/my-factory", "ref": "v0.2.2" }
     }
   },
   "enabledPlugins": {
@@ -47,7 +47,7 @@ After trusting the folder, Claude Code offers to install the plugin. Or run `cla
 Cloud sessions never show the install prompt, and a session that starts in a parent folder of the project does not read the project's `.claude/settings.json` (inventory run 2: the plugin did not load). Install the plugin from a setup script or at the start of the session:
 
 ```bash
-claude plugin marketplace add Henry-cmd325/my-factory@v0.2.1
+claude plugin marketplace add Henry-cmd325/my-factory@v0.2.2
 claude plugin install factory@my-factory
 ```
 

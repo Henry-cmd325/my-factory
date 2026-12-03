@@ -51,6 +51,8 @@ claude plugin marketplace add Henry-cmd325/my-factory@v0.2.2
 claude plugin install factory@my-factory
 ```
 
+A setup script that installs once is cached with the environment, so a later pin change does not reach it (inventory run 5 loaded 0.2.1 while the pin said v0.2.2). For an environment that should always follow the newest release instead of a pin, use [`scripts/setup-latest-plugin.sh`](../scripts/setup-latest-plugin.sh) as its setup script: it resolves the highest `vX.Y.Z` tag at setup time and removes any installed copy before installing.
+
 Every project also says in its `AGENTS.md` where to read the skills when they are not loaded, so an agent never works without them:
 
 ```markdown

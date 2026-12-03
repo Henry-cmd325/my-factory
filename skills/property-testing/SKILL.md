@@ -26,6 +26,25 @@ The same model-based idea works one level up: generate random sequences of HTTP 
 
 Generate edge values on purpose: `0`, `1`, `-1`, `int.MaxValue`, empty strings, the longest allowed string and one more.
 
+### Edges that depend on the state
+
+In a sequence, the edges that matter move: "exactly what is available" is 7 now and 3 after the next issue. A random number almost never lands on them. Generate a **pick** instead of a number, and turn it into a number from the model when the step runs:
+
+```csharp
+private enum Pick { Random, Available, OneMoreThanAvailable, Reserved, OneMoreThanReserved }
+
+private static int Resolve(Pick pick, int random, StockModel model) => pick switch
+{
+    Pick.Available => model.OnHand - model.Reserved,
+    Pick.OneMoreThanAvailable => model.OnHand - model.Reserved + 1,
+    Pick.Reserved => model.Reserved,
+    Pick.OneMoreThanReserved => model.Reserved + 1,
+    _ => random,
+};
+```
+
+Give every state-dependent limit of the aggregate an exact pick and a one-more pick, in domain and HTTP properties. Inventory run 5 planted "releasing exactly everything reserved fails": an HTTP property with random quantities caught it in 2 of 10 runs, the same property with picks in 6 of 10.
+
 ```csharp
 [Fact]
 public void On_hand_never_goes_negative_and_matches_the_model() =>

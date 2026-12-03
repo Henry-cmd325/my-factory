@@ -18,10 +18,44 @@ The C# domain classes are the documentation of the system. There is no separate 
    - Worked example (inventory run 5): stock on hand has a maximum. A quantity that is too large *on its own* can never succeed, so the value object rejects it (`Quantity.From`, 400). Stock already on hand *plus* the quantity passing the maximum can succeed later, after units leave, so it is `OnHandLimitExceededException` (409), for receipts and adjustments alike. Run 1 had answered 400 for receipts and run 5 answered 409 for adjustments: one limit, two answers, until the cause decided.
    - A request that names something that does not exist in its **body** (not its route) is never 404: 400 if it can never become valid, 409 if it can (run 5: a write-off for a SKU never stored has nothing on hand yet, so 409; found units create the SKU).
 5. **Two aggregates in one operation.** By default the handler calls each aggregate's method, the one named in the route first (see `vertical-slice`). When one aggregate's rule decides what happens to the other (an adjustment's reason decides whether units leave or arrive), the deciding aggregate may call an `internal` method of the other inside the domain project, guards first and its own state change last, so a failed guard leaves both unchanged (inventory run 5, `StockAdjustment.Apply` and `StockItem.Adjust`).
-6. **Pure and deterministic.** The domain project references only the BCL. No ASP.NET, no database driver, no logging. Pass time and IDs in as arguments; never call `DateTime.Now`, `Guid.NewGuid()` or `Random` inside the domain.
-7. **Guard arithmetic.** Check for overflow before adding or multiplying counters. Put explicit upper limits on inputs that come from users.
-8. **AOT-safe.** No reflection. Use `[GeneratedRegex]` for patterns.
-9. **Persistence details stay out.** Concurrency tokens, row versions and table names belong to the store, not the domain class.
+6. **Many aggregates in one operation (interim).** One transaction across many aggregates only when the business needs all-or-nothing, with a documented maximum per request; the deciding aggregate checks every other one before it changes any. See [Many aggregates in one operation](#many-aggregates-in-one-operation-interim) (inventory run 6).
+7. **Pure and deterministic.** The domain project references only the BCL. No ASP.NET, no database driver, no logging. Pass time and IDs in as arguments; never call `DateTime.Now`, `Guid.NewGuid()` or `Random` inside the domain.
+8. **Guard arithmetic.** Check for overflow before adding or multiplying counters. Put explicit upper limits on inputs that come from users.
+9. **AOT-safe.** No reflection. Use `[GeneratedRegex]` for patterns.
+10. **Persistence details stay out.** Concurrency tokens, row versions and table names belong to the store, not the domain class.
+
+## Many aggregates in one operation (interim)
+
+> **Interim rule.** It holds until the factory decides how DDD works with model-driven engineering; that review may replace it.
+
+Classic DDD changes one aggregate per transaction and lets the others follow later (eventual consistency, sagas). In a factory project there is one service and one database, so:
+
+- **One transaction across many aggregates is allowed only when the business needs all-or-nothing.** "An order reserves every line or none" qualifies; "update a report later" does not.
+- **The deciding aggregate checks every other aggregate before it changes any.** The other aggregate exposes an `internal Check<Operation>` that throws exactly what the change would throw and changes nothing; its public method calls the same check, so no rule is written twice. Then the deciding aggregate applies every change. A failed check leaves every aggregate unchanged.
+- **A documented maximum per request.** The deciding aggregate states how many others one request may touch, as a guard (plain `DomainException`, 400) and in its `<summary>`. This bounds the transaction and the locks.
+- The store loads them in one batch query and locks them in a fixed order (see `vertical-slice`, data access).
+- **Sagas only across service boundaries.** Never split one service's all-or-nothing rule into a saga.
+
+Worked example (inventory run 6, sales orders). A sales order has 1 to 50 lines (the maximum), each a different SKU. `SalesOrder.Place`, `Ship` and `Cancel` take the stock items of the order's SKUs:
+
+```csharp
+/// <summary>Checks every line, then changes every line: a failed check leaves every stock item unchanged.</summary>
+private void ForEachLine(IReadOnlyDictionary<Sku, StockItem> stock, Action<StockItem, Quantity> check, Action<StockItem, Quantity> change)
+{
+    var items = lines.Select(l => (Item: ItemOf(stock, l.Sku), l.Quantity)).ToList();
+    items.ForEach(i => check(i.Item, i.Quantity));
+    items.ForEach(i => change(i.Item, i.Quantity));
+}
+
+public void Ship(IReadOnlyDictionary<Sku, StockItem> stock)
+{
+    EnsureOpen("ship");                                  // the order's own rule first
+    ForEachLine(stock, (item, q) => item.CheckShip(q), (item, q) => item.Ship(q));
+    Status = SalesOrderStatus.Shipped;
+}
+```
+
+`StockItem.Reserve` became `CheckReserve(quantity); Reserved += quantity;`, so the public method and the order share one guard. The line rules (count, duplicate SKU) are checked before any stock rule, so they are 400 whatever is stored.
 
 ## When a requirement changes an existing rule
 

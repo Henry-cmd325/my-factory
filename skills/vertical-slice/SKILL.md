@@ -90,6 +90,7 @@ public sealed class IssueStock : IEndpoint
 - `Map` is static and the endpoint has no instance: every service is a handler parameter.
 - The handler only orchestrates: parse, load, call the domain, save, map. **No business rule in the handler.**
 - Take route ids as `string` and parse them with the value object (`PurchaseOrderId.Parse(id)`), not with a route constraint like `{id:guid}`: a constraint turns a malformed id into 404 instead of 400.
+- A JSON number the request must contain is `int?` in the request record, and the handler answers 400 "<Field> is required." when it is null. A plain `int` turns a missing field into `0`, which is only rejected by accident, and not at all when 0 is valid (inventory run 4: a count of 0 units).
 - Parse **every** input into domain value objects before the first store call. Otherwise the answer to bad input depends on what is stored (inventory run 1: an invalid quantity on an unknown SKU answered 404 instead of 400).
 - Map request to domain and domain to response by hand, inside the slice. No mapping libraries.
 - Return `TypedResults` with a `Results<...>` union so the API shape is visible in the signature.
@@ -144,7 +145,33 @@ One rule for every slice:
 | 404 | The resource in the route does not exist | The handler, after the store returns `null` |
 | 409 | The request is well formed, but the current state does not allow it (not enough stock, already closed, version changed) | A `DomainException` subtype per rule, or `ConcurrencyConflictException` |
 
-Ask "could the same request succeed against this same resource later, after its state changes?" Yes means 409, no means 400. Only state that changes counts: a request that names something the resource can never have (a SKU that is not on this order, when lines are fixed at creation) is 400 (inventory run 3).
+Ask "could the same request succeed against this same resource later, after its state changes?" Yes means 409, no means 400. The resource is the one that **holds the rule** (the stock item with a maximum), not the record the request creates. Only state that changes counts: a request that names something the resource can never have (a SKU that is not on this order, when lines are fixed at creation) is 400 (inventory run 3). Decide by the cause: a quantity too large on its own is 400, stock on hand plus the quantity passing the maximum is 409 (inventory run 5; see `domain-modeling` for the worked example). 404 is only for the resource in the route; a missing thing named in the body is 400 or 409 by the same question.
+
+### One mapping from errors to status codes
+
+Every exception the API answers with 400 or 409 is listed, by exact type, in one table in `Infrastructure/ProblemMapping.cs`. The `IExceptionHandler` only looks it up; an unlisted type is a 500, never a silent 400.
+
+```csharp
+public static class ProblemMapping
+{
+    public static IReadOnlyDictionary<Type, (int Status, string Title)> ByType { get; } = new Dictionary<Type, (int, string)>
+    {
+        [typeof(DomainException)] = (StatusCodes.Status400BadRequest, "Business rule broken"),
+        [typeof(InsufficientStockException)] = (StatusCodes.Status409Conflict, "Insufficient stock"),
+        [typeof(ConcurrencyConflictException)] = (StatusCodes.Status409Conflict, "Concurrent update"),
+        // one line per DomainException subtype
+    };
+
+    public static (int Status, string Title)? For(Exception exception) =>
+        ByType.TryGetValue(exception.GetType(), out var answer) ? answer : null;
+}
+```
+
+Architecture tests prove it (inventory run 5):
+
+- Every concrete `DomainException` type in the domain assembly (plus `ConcurrencyConflictException`) has an entry.
+- Only plain `DomainException` maps to 400; every subtype maps to 409 (a subtype exists to name a state rule).
+- No file under `Features/` contains `catch` or builds `BadRequest`, `Conflict`, `Problem`, `ValidationProblem` or `StatusCode` answers.
 
 ## Wiring
 
@@ -163,7 +190,7 @@ app.Run();
 
 - Every request and response type is listed in `AppJsonContext` (`[JsonSerializable(typeof(...))]`).
 - Every store is registered by hand in `Program.cs`, one line per slice. Endpoints and groups are never registered by hand: never call `IssueStock.Map(...)` or `MapGroup` in `Program.cs` for something FastSharp maps.
-- `DomainException` and its subtypes become `ProblemDetails` in one `IExceptionHandler`. Handlers never catch them.
+- `DomainException` and its subtypes become `ProblemDetails` in one `IExceptionHandler`, which takes status and title from `ProblemMapping`. Handlers never catch them.
 
 ## AOT rules
 
@@ -176,10 +203,12 @@ app.Run();
 
 1. `dotnet build` is clean (warnings are errors).
 2. `dotnet publish -r linux-x64` produces a native binary with zero warnings. Record the binary size. **A clean build is not enough**: the build-time analyzers only check your code; warnings from packages appear only when ILC compiles the native binary. Run the publish (the Docker image build does it) and call one endpoint of the native binary before calling a change done.
-3. HTTP tests in `<App>.Api.Tests` call every slice against a real PostgreSQL started by Docker Compose, including the error answers (400, 404, 409).
+3. HTTP tests in `<App>.Api.Tests` call every slice against a real PostgreSQL started by Docker Compose, including the error answers (400, 404, 409). The tests share one database and the test classes run in parallel, so:
+   - Each test class's `WebApplicationFactory` caps its pool (`Maximum Pool Size=20` in the connection string), and the parallel classes together stay below PostgreSQL's `max_connections` (100 by default). Npgsql's default pool of 100 per factory exhausted the server in inventory run 4.
+   - A test creates its own keys (a new SKU, a new id) and never asserts totals over the whole table. A list test filters by a key it owns; if a list has no such filter, every class that writes that table joins one xUnit collection (inventory run 4).
 4. **Model-based HTTP property:** each area has one property that sends a random sequence of requests and compares status codes and bodies with reference models, one per aggregate, shared by all areas (see `property-testing`, "Reference models for HTTP properties"). When a slice is added to the area, add its request to that property's generator and its rule to the aggregate's model.
-5. Rules that can race (like "stock never negative") get a concurrency test: many parallel requests, then check the invariant.
-6. Architecture tests: the domain references only the BCL, no slice uses another slice's namespace, and slice file names start with the slice name.
+5. Rules that can race (like "stock never negative") get a concurrency test: many parallel requests, then check the invariant. Accept 409 from a lost race (`ConcurrencyConflictException`) as well as from the rule, and retry like a client when the test needs one request to win (inventory run 4).
+6. Architecture tests: the domain references only the BCL, no slice uses another slice's namespace, slice file names start with the slice name, and every error has an entry in `ProblemMapping` (see [One mapping](#one-mapping-from-errors-to-status-codes)).
 
 ## Never
 

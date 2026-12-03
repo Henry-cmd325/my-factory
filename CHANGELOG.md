@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Entries are generated f
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
+### Changed
+
+- `domain-modeling` and `vertical-slice`: 400 or 409 is decided by the cause, on the resource that holds the rule, never by the slice. Worked example from inventory run 5: a quantity too large on its own is 400; stock on hand plus the quantity passing the maximum is 409, for receipts and adjustments alike (run 1 answered 400 for receipts, run 5 answered 409 for adjustments). A missing thing named in the request body is 400 or 409, never 404.
+- `vertical-slice`: one shared mapping from error types to status codes (`Infrastructure/ProblemMapping.cs`), with architecture tests that every domain error is listed, only plain `DomainException` is 400, and no slice builds its own 400 or 409.
+- `vertical-slice`: HTTP tests cap each test host's connection pool and never assert totals over a shared table; concurrency tests accept a lost race; required JSON numbers are `int?` (inventory run 4 gaps).
+- `domain-modeling`: when one aggregate's rule decides what happens to another, it may call an `internal` method of the other in the domain (inventory run 5, stock adjustments).
+
+### Added
+
+- `property-testing`: state-dependent edges are generated as picks ("exactly available", "one more") resolved against the model at run time. Inventory run 5: a planted "release exactly everything reserved" bug was caught in 6 of 10 HTTP property runs with picks, 2 of 10 without.
+
 ## [0.2.2] - 2026-12-02
 
 ### Changed

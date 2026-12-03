@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Entries are generated f
 
 ## [Unreleased]
 
+### Added
+
+- `domain-modeling` and `vertical-slice`: interim rule for one request that changes many aggregates. With one service and one database, one transaction is allowed only when the business needs all-or-nothing; the deciding aggregate checks every other one (`internal Check<Operation>`) before it changes any, a documented maximum per request is a guard, the store loads them in one batch query and updates them in a fixed key order so requests cannot deadlock. Sagas only across service boundaries. Worked example: inventory run 6, sales orders with up to 50 lines. Marked interim until the DDD decisions for model-driven engineering are reviewed.
+- `vertical-slice`: `NpgsqlSlimDataSourceBuilder` has no array types, so `= ANY($1)` fails at run time; use one parameter per value (or `EnableArrays()`), and skip the query for an empty list (inventory run 6).
+- `property-testing`: a fixed limit gets its exact edge on every run, from the generator or an example test; a survivor in unchanged code means the property only sometimes reaches the edge (inventory run 6: `Gen.Int[0, 53]` missed the 50-line limit in some runs).
+
 ## [0.3.0] - 2026-12-03
 
 ### Changed

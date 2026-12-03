@@ -26,6 +26,8 @@ The same model-based idea works one level up: generate random sequences of HTTP 
 
 Generate edge values on purpose: `0`, `1`, `-1`, `int.MaxValue`, empty strings, the longest allowed string and one more.
 
+**A fixed limit gets its exact edge on every run.** A range that merely contains the limit is not enough: `Gen.Int[0, 53]` hits exactly 50 in only about 85% of runs, so in inventory run 6 Stryker let `> MaxLines` mutated to `>= MaxLines` survive in code no one had touched. Add the edge to the generator (`Gen.OneOf(Gen.Int[0, 60], Gen.Int[MaxLines - 1, MaxLines + 1])`) or write an example test for the limit and one past it. A survivor in unchanged code means a property that only sometimes reaches the edge: fix the generator, do not re-run until it passes.
+
 ### Edges that depend on the state
 
 In a sequence, the edges that matter move: "exactly what is available" is 7 now and 3 after the next issue. A random number almost never lands on them. Generate a **pick** instead of a number, and turn it into a number from the model when the step runs:

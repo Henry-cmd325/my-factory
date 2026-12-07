@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Entries are generated f
 
 ## [Unreleased]
 
+### Added
+
+- `vertical-slice`: how a response evolves. Adding a field to an existing response is always allowed; removing, renaming or retyping one needs a new version (a new route next to the old one, after asking the human). A new field goes into the owning aggregate's reference model, and whole-body tests are updated with the value each one expects: no default parameter values and no partial assertions. A response contract test in the architecture tests compares an append-only snapshot (`Contracts/responses.txt`) with the fields `AppJsonContext` serializes and fails when one is removed, renamed or retyped; the PR tier checks that no snapshot line was deleted. Inventory run 4 wanted a "being counted" flag on the stock response, and run 6 skipped stock transfers because locations need new fields on existing responses.
+- `property-testing`: a new response field is asserted through the aggregate's reference model.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added

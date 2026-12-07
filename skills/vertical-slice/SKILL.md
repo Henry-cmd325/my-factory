@@ -175,6 +175,80 @@ Architecture tests prove it (inventory run 5):
 - Only plain `DomainException` maps to 400; every subtype maps to 409 (a subtype exists to name a state rule).
 - No file under `Features/` contains `catch` or builds `BadRequest`, `Conflict`, `Problem`, `ValidationProblem` or `StatusCode` answers.
 
+## Evolving a response
+
+Each run adds features, and a feature sometimes needs to show something new in a response that already exists (inventory run 4: the stock response of a SKU should say that the SKU is being counted). The rule, the same for every slice:
+
+- **Adding a field to an existing response is always allowed.** JSON readers ignore fields they do not know, so old clients keep working. Add it in the same change as the feature; no new route is needed.
+- **Removing a field, renaming it, or changing its JSON type (including making it nullable) is a breaking change.** It needs a new version: a new route next to the old one (for example a `V2` group, `/v2/stock/{sku}`), and the old route keeps every field it had until a human retires it. Ask the human before you start a new version; never break the old response to save the work.
+- This rule covers responses. Requests are not decided yet: if a feature needs a new request field, make it optional and say so in the pull request.
+
+When a field is added, the tests stay strict:
+
+1. Put the new value in the reference model of the aggregate that owns it (see `property-testing`, "Reference models for HTTP properties"), so the model-based HTTP properties check it on every request.
+2. Update every whole-body test. Example tests compare the whole response record (`Assert.Equal(new GetStockResponse(sku, 5, 0, 5, Counting: false), body)`), so a new positional parameter stops them compiling until each expected object has the new value. Give each one the value it really expects. Do **not** give the new parameter a default value to keep old tests compiling, and do not change a whole-body assertion into one that checks only some fields: both let a wrong or missing field slip past.
+3. Append the new field to the contract snapshot (below) and update every store that reads into the response (see [Data access](#data-access)).
+
+### Response contract test
+
+An architecture test in `<App>.Architecture.Tests` fails when a response field is removed, renamed or retyped. It compares a committed snapshot, `tests/<App>.Architecture.Tests/Contracts/responses.txt`, one line per field, with the fields `AppJsonContext` serializes today:
+
+```
+GetStockResponse.sku: string
+GetStockResponse.onHand: number
+Page<OrderSummary>.items: OrderSummary[]
+```
+
+```csharp
+public sealed class ResponseContractTests
+{
+    private static readonly string[] Recorded = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Contracts", "responses.txt"))
+        .Where(line => line.Length > 0 && !line.StartsWith('#')).ToArray();
+
+    [Fact]
+    public void No_response_field_is_removed_renamed_or_retyped()
+    {
+        var current = CurrentFields().ToHashSet();
+        var broken = Recorded.Where(line => !current.Contains(line)).ToList();
+        Assert.True(broken.Count == 0, "Breaking response changes (need a new version):\n" + string.Join('\n', broken));
+    }
+
+    [Fact]
+    public void Every_response_field_is_in_the_snapshot()
+    {
+        var added = CurrentFields().Except(Recorded).ToList();
+        Assert.True(added.Count == 0, "Append these lines to Contracts/responses.txt:\n" + string.Join('\n', added));
+    }
+
+    // Every type listed in AppJsonContext, except requests. JsonTypeInfo gives the JSON names the API really writes.
+    private static IEnumerable<string> CurrentFields() =>
+        typeof(AppJsonContext).GetProperties()
+            .Where(p => p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(JsonTypeInfo<>))
+            .Select(p => AppJsonContext.Default.Options.GetTypeInfo(p.PropertyType.GetGenericArguments()[0]))
+            .Where(info => info.Kind == JsonTypeInfoKind.Object && !info.Type.Name.EndsWith("Request", StringComparison.Ordinal))
+            .SelectMany(info => info.Properties.Select(f =>
+                $"{Name(info.Type)}.{f.Name}: {Json(f.PropertyType)}{(f.IsGetNullable && !f.PropertyType.IsValueType ? "?" : "")}"));
+
+    private static string Json(Type t) =>
+        Nullable.GetUnderlyingType(t) is { } inner ? Json(inner) + "?"
+        : t == typeof(string) || t == typeof(Guid) || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(DateOnly) ? "string"
+        : t == typeof(bool) ? "boolean"
+        : t.IsEnum ? Name(t)
+        : t.IsPrimitive || t == typeof(decimal) ? "number"
+        : t.IsArray ? Json(t.GetElementType()!) + "[]"
+        : t.IsGenericType && t.GetInterfaces().Append(t).Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>)) ? Json(t.GetGenericArguments()[0]) + "[]"
+        : Name(t);
+
+    private static string Name(Type t) =>
+        t.IsGenericType ? $"{t.Name[..t.Name.IndexOf('`')]}<{string.Join(", ", t.GetGenericArguments().Select(Name))}>" : t.Name;
+}
+```
+
+- Copy the snapshot to the test output: `<None Include="Contracts/responses.txt" CopyToOutputDirectory="PreserveNewest" />`.
+- The tests run on the JIT, so reflection over `AppJsonContext` is fine there; it never reaches the API's Native AOT binary.
+- The second test makes every addition visible: the new lines show up in the pull request diff.
+- **The snapshot only grows.** A line is removed only when a human retires an old version, in its own commit listed in the pull request. Never edit or delete a line to make the first test pass: that is the breaking change the test exists to catch. The PR tier checks it against the base branch: `git diff --unified=0 origin/main -- 'tests/*/Contracts/responses.txt' | grep -E '^-[^-]'` must print nothing.
+
 ## Wiring
 
 ```csharp
@@ -210,10 +284,11 @@ app.Run();
    - A test creates its own keys (a new SKU, a new id) and never asserts totals over the whole table. A list test filters by a key it owns; if a list has no such filter, every class that writes that table joins one xUnit collection (inventory run 4).
 4. **Model-based HTTP property:** each area has one property that sends a random sequence of requests and compares status codes and bodies with reference models, one per aggregate, shared by all areas (see `property-testing`, "Reference models for HTTP properties"). When a slice is added to the area, add its request to that property's generator and its rule to the aggregate's model.
 5. Rules that can race (like "stock never negative") get a concurrency test: many parallel requests, then check the invariant. Accept 409 from a lost race (`ConcurrencyConflictException`) as well as from the rule, and retry like a client when the test needs one request to win (inventory run 4).
-6. Architecture tests: the domain references only the BCL, no slice uses another slice's namespace, slice file names start with the slice name, and every error has an entry in `ProblemMapping` (see [One mapping](#one-mapping-from-errors-to-status-codes)).
+6. Architecture tests: the domain references only the BCL, no slice uses another slice's namespace, slice file names start with the slice name, every error has an entry in `ProblemMapping` (see [One mapping](#one-mapping-from-errors-to-status-codes)), and no response field was removed, renamed or retyped (see [Response contract test](#response-contract-test)).
 
 ## Never
 
 - Two slices in one file, or a slice calling another slice.
 - Business rules in handlers or stores.
 - Registration lists or reflection-based scanning for endpoints.
+- Removing, renaming or retyping a field of an existing response, or a default value on a response parameter to keep old tests compiling.

@@ -5,7 +5,7 @@ Skills tell coding agents how code must be written in a factory project. Each sk
 | Skill | Covers | Status |
 | --- | --- | --- |
 | [`domain-modeling`](domain-modeling/SKILL.md) | Requirements to C# domain classes, every rule as a guard; changing an old rule; 400 vs 409 by cause | Updated after inventory run 5 |
-| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slices with FastSharp endpoint groups; commands, queries, paging, one status mapping, HTTP test isolation | Updated after inventory runs 4 and 5, FastSharp 1.0.0-beta.18 |
+| [`vertical-slice`](vertical-slice/SKILL.md) | AOT-safe slices with FastSharp endpoint groups; commands, queries, paging, one status mapping, HTTP test isolation, evolving responses with a contract test | Updated after inventory runs 4 to 6, FastSharp 1.0.0-beta.18 |
 | [`property-testing`](property-testing/SKILL.md) | CsCheck properties for every domain rule, state-dependent edges, saved seeds, growing and changing properties | Updated after inventory run 5 |
 | [`mutation-testing`](mutation-testing/SKILL.md) | Stryker.NET, reading survivors, tiers | First version (inventory run 1) |
 | [`docker`](docker/SKILL.md) | App, database, migrations and checks in Docker Compose | Updated after inventory run 2 |

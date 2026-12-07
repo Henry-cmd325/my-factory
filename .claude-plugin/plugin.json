@@ -1,7 +1,7 @@
 {
   "name": "factory",
   "displayName": "my-factory",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Skills that tell coding agents how to build AOT-first .NET software with Clean Architecture + Vertical Slices, property-based tests and mutation testing.",
   "author": { "name": "Henry Alejandro", "url": "https://github.com/Henry-cmd325" },
   "homepage": "https://github.com/Henry-cmd325/my-factory",
